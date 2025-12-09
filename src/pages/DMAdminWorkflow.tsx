@@ -1,4 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,11 +25,39 @@ import {
   XCircle,
   Info,
   FileText,
-  Map,
+  Map as MapIcon,
   Image as ImageIcon,
   Package,
 } from "lucide-react";
 import { getApproved, getPending, useTourStore } from "@/state/tour-store";
+
+function createNumberedIcon(num: number) {
+  return L.divIcon({
+    className: 'custom-numbered-marker',
+    html: `<div style="background:#1e40af;color:white;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:14px;border:2px solid white;box-shadow:0 2px 4px rgba(0,0,0,0.3);">${num}</div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  });
+}
+
+function FitBounds({ positions }: { positions: [number, number][] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (positions.length === 0) return;
+    const bounds = L.latLngBounds(positions);
+    map.fitBounds(bounds.pad(0.15), { maxZoom: 14 });
+  }, [positions, map]);
+  useEffect(() => {
+    if (positions.length === 0) return;
+    const timer = setTimeout(() => {
+      const bounds = L.latLngBounds(positions);
+      map.invalidateSize();
+      map.fitBounds(bounds.pad(0.15), { maxZoom: 14 });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, []);
+  return null;
+}
 
 const StepPill = ({ label, active, done }: { label: string; active?: boolean; done?: boolean }) => (
   <div
@@ -186,6 +217,7 @@ export default function AdminWorkflowPrototype() {
                     <div className="col-span-5">
                       <div className="font-semibold text-base">{s.address}</div>
                       <div className="text-sm text-neutral-500">{s.subdivision ?? "—"}</div>
+                      <ImageThumbnails photoUrl={s.photoUrl} address={s.address} />
                     </div>
                     <div className="col-span-3 text-sm">
                       <div className="font-medium">Agent: {s.agent.name}</div>
@@ -259,12 +291,36 @@ export default function AdminWorkflowPrototype() {
                 <CardTitle className="text-xl">Map Preview</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="aspect-[4/3] rounded-2xl border grid place-items-center text-neutral-400">
-                  <div className="text-center">
-                    <MapPinned className="h-10 w-10 mx-auto mb-2" />
-                    <div className="font-medium">Static map preview placeholder</div>
-                    <div className="text-sm">Numbered pins will match the list order</div>
-                  </div>
+                <div className="aspect-[4/3] rounded-2xl border overflow-hidden">
+                  {approved.length > 0 ? (
+                    <MapContainer
+                      center={[approved[0].coords.lat, approved[0].coords.lng]}
+                      zoom={13}
+                      className="h-full w-full"
+                      scrollWheelZoom={false}
+                    >
+                      <TileLayer
+                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                      />
+                      <FitBounds positions={approved.map((s) => [s.coords.lat, s.coords.lng] as [number, number])} />
+                      {approved.map((s, idx) => (
+                        <Marker key={s.id} position={[s.coords.lat, s.coords.lng]} icon={createNumberedIcon(s.slot ?? idx + 1)}>
+                          <Popup>
+                            <div className="text-sm font-medium">{s.slot ?? idx + 1}. {s.address}</div>
+                          </Popup>
+                        </Marker>
+                      ))}
+                    </MapContainer>
+                  ) : (
+                    <div className="h-full w-full grid place-items-center text-neutral-400">
+                      <div className="text-center">
+                        <MapIcon className="h-10 w-10 mx-auto mb-2" />
+                        <div className="font-medium">No approved homes yet</div>
+                        <div className="text-sm">Approve homes in Review to see them on the map</div>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="mt-3 text-sm text-neutral-600">
                   Ordering help: <b>Simple</b> (alphabetical; no map) • <b>Geo-cluster</b> (group nearby homes to cut drive time)
@@ -275,48 +331,49 @@ export default function AdminWorkflowPrototype() {
         )}
 
         {step === 2 && (
-          <Card>
+          <Card className="opacity-60 pointer-events-none">
             <CardHeader className="pb-1">
               <CardTitle className="text-xl">Export — Build Files</CardTitle>
+              <div className="text-sm text-amber-600 font-medium mt-1">Disconnected from DB</div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid md:grid-cols-3 gap-4">
                 <ExportTile
                   icon={<FileText className="h-7 w-7" />}
                   title="Customer Sheet"
-                  generating={generating.sheetCustomer}
-                  ready={ready.sheetCustomer}
-                  onClick={() => fakeGenerate("sheetCustomer")}
+                  generating={false}
+                  ready={false}
+                  onClick={() => {}}
                 />
                 <ExportTile
                   icon={<ImageIcon className="h-7 w-7" />}
                   title="Admin Sheet"
-                  generating={generating.sheetAdmin}
-                  ready={ready.sheetAdmin}
-                  onClick={() => fakeGenerate("sheetAdmin")}
+                  generating={false}
+                  ready={false}
+                  onClick={() => {}}
                 />
                 <ExportTile
-                  icon={<Map className="h-7 w-7" />}
+                  icon={<MapIcon className="h-7 w-7" />}
                   title="Tour Map"
-                  generating={generating.map}
-                  ready={ready.map}
-                  onClick={() => fakeGenerate("map")}
+                  generating={false}
+                  ready={false}
+                  onClick={() => {}}
                 />
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <Button disabled={!allGenerated} className="text-base">
+                <Button disabled className="text-base">
                   <Package className="h-5 w-5 mr-2" />
                   Download bundle
                 </Button>
-                <Button variant="outline" disabled={!ready.sheetCustomer}>
+                <Button variant="outline" disabled>
                   <Download className="h-4 w-4 mr-2" />
                   Customer PDF
                 </Button>
-                <Button variant="outline" disabled={!ready.sheetAdmin}>
+                <Button variant="outline" disabled>
                   <Download className="h-4 w-4 mr-2" />
                   Admin PDF
                 </Button>
-                <Button variant="outline" disabled={!ready.map}>
+                <Button variant="outline" disabled>
                   <Download className="h-4 w-4 mr-2" />
                   Map PDF
                 </Button>
@@ -335,7 +392,6 @@ export default function AdminWorkflowPrototype() {
                 <ChecklistItem done={approved.length > 0} label="Homes approved" />
                 <ChecklistItem done={approved.every((s) => s.slot)} label="Order set" />
                 <ChecklistItem done={allGenerated} label="Reports generated" />
-                <ChecklistItem done label="ActivePipe ready" />
               </div>
               <Dialog>
                 <DialogTrigger asChild>
@@ -446,8 +502,9 @@ function BulkApprove({ subs, onBulk }: { subs: any[]; onBulk: (ids: string[]) =>
 }
 
 function RejectDialog({ onConfirm }: { onConfirm: () => void }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="destructive" className="px-4 py-6 text-base">
           <Trash2 className="h-5 w-5 mr-2" />
@@ -458,14 +515,75 @@ function RejectDialog({ onConfirm }: { onConfirm: () => void }) {
         <DialogHeader>
           <DialogTitle>Reject this submission?</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-neutral-600">You can’t undo this, but the agent can submit again.</p>
+        <p className="text-sm text-neutral-600">You can't undo this, but the agent can submit again.</p>
         <DialogFooter>
-          <Button variant="secondary">Cancel</Button>
-          <Button onClick={onConfirm} className="bg-red-600">
+          <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={() => { onConfirm(); setOpen(false); }} className="bg-red-600">
             Reject
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ImageThumbnails({ photoUrl, address }: { photoUrl: string; address: string }) {
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const images = Array(5).fill(photoUrl);
+
+  const handleClose = () => setSelectedIndex(null);
+  const handlePrev = () => {
+    if (selectedIndex !== null) setSelectedIndex(selectedIndex === 0 ? images.length - 1 : selectedIndex - 1);
+  };
+  const handleNext = () => {
+    if (selectedIndex !== null) setSelectedIndex(selectedIndex === images.length - 1 ? 0 : selectedIndex + 1);
+  };
+
+  return (
+    <>
+      <div className="flex gap-1 mt-2">
+        {images.map((img, idx) => (
+          <button
+            key={idx}
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setSelectedIndex(idx); }}
+            className="w-14 h-10 rounded overflow-hidden border hover:ring-2 hover:ring-blue-500 transition-all cursor-pointer"
+          >
+            <img src={img} alt={`${address} ${idx + 1}`} className="w-full h-full object-cover" />
+          </button>
+        ))}
+      </div>
+      <Dialog open={selectedIndex !== null} onOpenChange={(open) => !open && handleClose()}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="text-base">{address} — Photo {selectedIndex !== null ? selectedIndex + 1 : 1} of {images.length}</DialogTitle>
+          </DialogHeader>
+          <div className="relative rounded-xl overflow-hidden bg-black flex items-center justify-center min-h-[300px]">
+            <button type="button" onClick={handlePrev} className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white rounded-full p-2 z-10">
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+            <img src={selectedIndex !== null ? images[selectedIndex] : ""} alt={address} className="max-w-full max-h-[70vh] object-contain" />
+            <button type="button" onClick={handleNext} className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white rounded-full p-2 z-10">
+              <ChevronRight className="h-6 w-6" />
+            </button>
+          </div>
+          <div className="flex justify-center gap-2 mt-2">
+            {images.map((img, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setSelectedIndex(idx)}
+                className={`w-12 h-8 rounded overflow-hidden border-2 transition-all ${selectedIndex === idx ? 'border-blue-500 ring-2 ring-blue-300' : 'border-transparent hover:border-gray-300'}`}
+              >
+                <img src={img} alt={`${address} ${idx + 1}`} className="w-full h-full object-cover" />
+              </button>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="secondary" onClick={handleClose}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
