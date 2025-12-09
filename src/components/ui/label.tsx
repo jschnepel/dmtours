@@ -1,0 +1,6 @@
+import React from "react";
+import { cn } from "@/lib/cn";
+
+export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
+  return <label className={cn("block text-sm font-medium text-neutral-800 mb-1", className)} {...props} />;
+}

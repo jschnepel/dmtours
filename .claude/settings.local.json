@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir /s C:UsersjoeysDesktopDavidsrc)",
+      "Bash(npm run dev:*)",
+      "WebSearch",
+      "Bash(mkdir:*)",
+      "Bash(curl:*)",
+      "Bash(dir \"C:\\Users\\joeys\\Desktop\\David\\public\\temp-images\")",
+      "WebFetch(domain:www.redfin.com)",
+      "WebFetch(domain:elevation.maplogs.com)",
+      "Bash(git init:*)",
+      "Bash(git remote add:*)",
+      "Bash(git add:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
